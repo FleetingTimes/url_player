@@ -205,8 +205,15 @@ body {
   .input-group {
     grid-template-columns: 1fr;
   }
-  .layout { grid-template-columns: 1fr; }
+  .app { padding: 20px 14px 28px; }
+  .layout { grid-template-columns: 1fr; gap: 10px; }
   .layout .controls { grid-column: 1; grid-row: 1; }
   .layout .player { grid-column: 1; grid-row: 2; }
   .layout .library { grid-column: 1; grid-row: 3; }
+  .player__video, .player__iframe { height: 42vh; }
+  .library { height: auto; }
+  .library__list { max-height: 40vh; }
+  .player__meta { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .status { white-space: normal; }
+  .play-options { width: 100%; justify-content: flex-start; }
 }
