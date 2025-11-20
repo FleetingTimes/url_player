@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+    <!-- python -m http.server 8000 -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>URL 视频播放器</title>
+    <meta name="description" content="输入任意视频链接，自动解析并播放" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+    <link rel="stylesheet" href="./styles.css" />
+    <!-- 引入 HLS.js 以支持在不原生支持 HLS 的浏览器中播放 m3u8（Safari 原生支持） -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <!-- 引入 dash.js 以支持 MPEG-DASH (.mpd) 播放 -->
+    <script src="https://cdn.jsdelivr.net/npm/dashjs@latest/dist/dash.all.min.js"></script>
+  </head>
+  <body>
+    <!-- 页面整体容器：用于居中对齐和限制最大宽度 -->
+    <div class="app">
+      <!-- 顶部标题和说明 -->
+      <header class="app__header">
+        <div class="logo">URL Player</div>
+        <h1 class="title">输入网页视频地址，自动解析并播放</h1>
+        <p class="subtitle">支持直链 MP4、HLS(m3u8)、YouTube、Vimeo、Dailymotion 等</p>
+      </header>
+
+      <!-- 两栏布局：左侧解析与播放器，右侧本地库 -->
+      <div class="layout">
+        <!-- 输入区与操作按钮（左列，第1行） -->
+        <section class="controls" aria-label="输入与操作">
+          <div class="input-group">
+            <!-- URL 输入框：用户填写视频页面或直链地址 -->
+            <input
+              id="urlInput"
+              class="input"
+              type="url"
+              placeholder="例如：https://www.youtube.com/watch?v=xxxx 或 https://example.com/video.mp4"
+              autocomplete="off"
+              aria-label="视频链接"
+            />
+            <!-- 解析/播放按钮 -->
+            <button id="parseBtn" class="btn btn--primary" aria-label="解析并播放">解析并播放</button>
+          </div>
+          <!-- 本地播放入口 -->
+          <div class="local-actions">
+            <button id="openFileBtn" class="btn" aria-label="选择本地视频文件">选择本地视频</button>
+            <button id="openDirBtn" class="btn" aria-label="选择本地视频目录">选择视频目录</button>
+            <!-- 隐藏的备选 input：用作在不支持 File System Access API 的浏览器中选择目录/文件 -->
+            <input id="fileInput" type="file" accept="video/*" style="display:none" />
+            <input id="dirInput" type="file" webkitdirectory multiple accept="video/*" style="display:none" />
+          </div>
+            <!-- 示例链接快速填充 -->
+            <div class="examples" aria-label="示例链接">
+              <button class="chip" data-url="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8">示例 HLS</button>
+              <button class="chip" data-url="https://storage.googleapis.com/shaka-demo-assets/angel-one-hd.mp4">示例 MP4</button>
+              <button class="chip" data-url="https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd">示例 DASH</button>
+              <button class="chip" data-url="https://storage.googleapis.com/shaka-demo-assets/angel-one-hd.webm">示例 WebM</button>
+              <button class="chip" data-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ">示例 YouTube</button>
+              <button class="chip" data-url="https://vimeo.com/76979871">示例 Vimeo</button>
+              <button class="chip" data-url="https://www.dailymotion.com/video/x7tgcz0">示例 Dailymotion</button>
+            </div>
+        </section>
+
+        <!-- 播放器区域（左列，第2行） -->
+        <section class="player" aria-label="播放器区域">
+            <video id="videoEl" class="player__video" controls playsinline preload="metadata"></video>
+            <div class="iframe-wrapper">
+              <iframe
+                id="iframeEl"
+                class="player__iframe"
+                title="嵌入播放器"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen
+              ></iframe>
+            </div>
+            <div class="player__meta">
+              <div id="status" class="status" role="status" aria-live="polite"></div>
+              <div class="play-options" aria-label="播放选项">
+                <label class="switch">
+                  <input type="checkbox" id="optLoop" />
+                  <span>循环播放</span>
+                </label>
+                <label class="switch">
+                  <input type="checkbox" id="optAutoNext" />
+                  <span>自动播放下一个</span>
+                </label>
+              </div>
+            </div>
+        </section>
+
+        <!-- 本地库（右列，跨越两行） -->
+        <aside class="library" aria-label="本地视频文件库">
+          <div class="library__header">
+            <div class="library__title">本地视频</div>
+            <div id="libraryDir" class="library__dir">尚未选择目录</div>
+          </div>
+          <div id="dropZone" class="library__drop">拖拽视频/文件夹到这里</div>
+          <ul id="fileList" class="library__list" aria-label="视频列表"></ul>
+          <div id="libraryEmpty" class="library__empty">暂无内容，请点击上方“选择本地视频 / 选择视频目录”，或直接拖拽文件</div>
+        </aside>
+      </div>
+
+      
+
+      <!-- 页脚与提示 -->
+      <footer class="app__footer">
+        <p class="note">提示：部分站点可能因跨域策略或授权限制无法直接播放。</p>
+      </footer>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+  </html>
