@@ -13,6 +13,7 @@ import time
 from urllib.parse import urlparse, parse_qs, urljoin, quote, unquote
 from urllib.request import Request, urlopen
 from sites.javxx import extract as javxx_extract
+import argparse
 
 
 ALLOWED_SCHEMES = {"http", "https"}
@@ -21,6 +22,9 @@ UA = (
     "AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/120.0.0.0 Safari/537.36"
 )
+
+# 可选的基础前缀（用于部署到子路径），形如 "/player" 或 空字符串
+BASE_PATH = ""
 
 # 提取结果缓存（LRU+TTL 简化版）：减少重复解析同一页面的耗时
 EXTRACT_CACHE_MAX = 256
@@ -172,14 +176,25 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
-        if parsed.path == "/proxy":
+        # 支持无前缀与带前缀两种路由
+        proxy_paths = {"/proxy", f"{BASE_PATH}/proxy" if BASE_PATH else "/proxy"}
+        extract_paths = {"/extract", f"{BASE_PATH}/extract" if BASE_PATH else "/extract"}
+        site_javxx_paths = {"/site/javxx/extract", f"{BASE_PATH}/site/javxx/extract" if BASE_PATH else "/site/javxx/extract"}
+        dyn_extract_paths = {"/dyn_extract", f"{BASE_PATH}/dyn_extract" if BASE_PATH else "/dyn_extract"}
+
+        if parsed.path in proxy_paths:
             return self.handle_proxy(parsed)
-        if parsed.path == "/extract":
+        if parsed.path in extract_paths:
             return self.handle_extract(parsed)
-        if parsed.path == "/site/javxx/extract":
+        if parsed.path in site_javxx_paths:
             return self.handle_javxx_extract(parsed)
-        if parsed.path == "/dyn_extract":
+        if parsed.path in dyn_extract_paths:
             return self.handle_dyn_extract(parsed)
+        # 静态资源的前缀重写：当设置了 BASE_PATH，允许通过 BASE_PATH 访问静态文件
+        if BASE_PATH and parsed.path.startswith(BASE_PATH + "/"):
+            # 去除前缀后继续处理静态文件
+            self.path = parsed.path[len(BASE_PATH):] or "/"
+            return super().do_GET()
         return super().do_GET()
 
     def handle_proxy(self, parsed):
@@ -431,9 +446,27 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def main():
-    port = 8000
-    httpd = HTTPServer(("", port), Handler)
-    print(f"Serving at http://localhost:{port}/")
+    parser = argparse.ArgumentParser(add_help=True)
+    parser.add_argument("--host", default="", help="监听地址，例如 0.0.0.0 或 127.0.0.1")
+    parser.add_argument("--port", type=int, default=8000, help="监听端口")
+    parser.add_argument("--base", default="", help="基础路径前缀，例如 /player 或 player")
+    args = parser.parse_args()
+
+    global BASE_PATH
+    base = args.base.strip()
+    if base and base != "/":
+        if not base.startswith("/"):
+            base = "/" + base
+        BASE_PATH = base.rstrip("/")
+    else:
+        BASE_PATH = ""
+
+    host = args.host
+    port = args.port
+    httpd = HTTPServer((host, port), Handler)
+    shown_host = host or "localhost"
+    base_hint = BASE_PATH or "/"
+    print(f"Serving at http://{shown_host}:{port}{base_hint}/")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
